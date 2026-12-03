@@ -455,6 +455,29 @@ TEST_F(LibraryTest, EnvInitModernOptions) {
   ares_destroy(channel);
 }
 
+TEST_F(LibraryTest, EnvInitLocalDomainTab)
+{
+  ares_channel_t *channel = nullptr;
+  /* LOCALDOMAIN is whitespace separated (glibc splits on space or tab); a tab
+   * must not end up inside the search domain.  c-ares only keeps the first
+   * LOCALDOMAIN entry. */
+  EnvValue        v1("LOCALDOMAIN", "first.example.com\tsecond.example.com");
+  EXPECT_EQ(ARES_SUCCESS, ares_init(&channel));
+
+  channel->optmask |= ARES_OPT_DOMAINS;
+
+  struct ares_options opts;
+  memset(&opts, 0, sizeof(opts));
+  int optmask = 0;
+  EXPECT_EQ(ARES_SUCCESS, ares_save_options(channel, &opts, &optmask));
+  EXPECT_EQ(1, opts.ndomains);
+  if (opts.ndomains >= 1) {
+    EXPECT_EQ(std::string("first.example.com"), std::string(opts.domains[0]));
+  }
+  ares_destroy_options(&opts);
+  ares_destroy(channel);
+}
+
 TEST_F(LibraryTest, EnvInitAllocFail) {
   ares_channel_t *channel;
   EnvValue v1("LOCALDOMAIN", "this.is.local");
